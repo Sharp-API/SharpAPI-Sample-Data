@@ -19,7 +19,9 @@ Both files share one schema: each row is one price on one selection at one sourc
 
 **Identifying a price / joining.** A single price is `event_id` + `sportsbook` + `market_type` + `selection` + `selection_type` + `line` (add `home_team` for Kalshi/Polymarket multi-entity contracts). For the World Cup head-to-head matches, `event_id` is a clean cross-book join key — every source (bovada included) shares one id per match, so you can line-shop the same real event directly on `event_id`. Outright/futures and prediction-market rows use source-specific ids, as does most of the MLB file (a futures board), so join those on teams + market rather than `event_id`. Prediction-market sources encode markets as yes/no questions, so `home_team` may hold the question or contract entity.
 
-**One `moneyline`, two bets.** Circa's and SX Bet's home and away prices for the two semifinals look like prices for reaching the final, not for winning in 90 minutes: without a draw, the two already add up to 102% to 104%. Leave them out when you compare that market. Kalshi's tie is `selection_type` `other`, and Novig gives the yes and the no of a contract the same one.
+**One `moneyline`, more than one bet.** For the two semifinals, most sources price the result after 90 minutes. Three look like something else. Circa's and SX Bet's home and away prices already add up to 102% to 104% without a draw, as prices for reaching the final would. Caesars has the draw of England vs Argentina at +330, where every other source has +188 to +210. Leave the three out when you compare this market: with Caesars' draw, the best prices of that game add up to only 90% and look like an arbitrage.
+
+Two spellings to know in the same market: Kalshi's tie is `selection_type` `other`. Novig's draw is the contract that names both teams, such as `Spain @ France Yes`, and it stands under `home`. The yes and the no of a Novig contract always share one `selection_type`.
 
 ## Schema
 
