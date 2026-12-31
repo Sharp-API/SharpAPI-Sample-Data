@@ -12,12 +12,14 @@ Real odds snapshots from [SharpAPI](https://sharpapi.io), the real-time sports b
 
 | File | Rows | What it is |
 |---|---|---|
-| `data/worldcup_2026_odds_snapshot.csv` | 6,132 | Full odds board for the 2026 FIFA World Cup, captured 2026-07-13 (semifinals week: Argentina vs England, France vs Spain). 99 market types, from moneylines and Asian handicaps to correct score and outrights. |
+| `data/worldcup_2026_odds_snapshot.csv` | 6,132 | Full odds board for the 2026 FIFA World Cup, captured on July 12, 2026, 9:37 to 9:45 PM ET, which is 2026-07-13 in the UTC `timestamp` (semifinals week: Argentina vs England, France vs Spain). 99 market types, from moneylines and Asian handicaps to correct score and outrights. |
 | `data/mlb_odds_snapshot.csv` | 3,673 | MLB during All-Star week, captured the same night from a subset of the same sources. Mostly a futures board (World Series, pennant, playoff and division odds; MVP/Cy Young/Rookie of the Year; All-Star selection contracts) plus a small set of regular-season game, inning, and player-prop markets. |
 
 Both files share one schema: each row is one price on one selection at one source at capture time.
 
 **Identifying a price / joining.** A single price is `event_id` + `sportsbook` + `market_type` + `selection` + `selection_type` + `line` (add `home_team` for Kalshi/Polymarket multi-entity contracts). For the World Cup head-to-head matches, `event_id` is a clean cross-book join key — every source (bovada included) shares one id per match, so you can line-shop the same real event directly on `event_id`. Outright/futures and prediction-market rows use source-specific ids, as does most of the MLB file (a futures board), so join those on teams + market rather than `event_id`. Prediction-market sources encode markets as yes/no questions, so `home_team` may hold the question or contract entity.
+
+**One `moneyline`, two bets.** Circa's and SX Bet's home and away prices for the two semifinals look like prices for reaching the final, not for winning in 90 minutes: without a draw, the two already add up to 102% to 104%. Leave them out when you compare that market. Kalshi's tie is `selection_type` `other`, and Novig gives the yes and the no of a contract the same one.
 
 ## Schema
 
@@ -55,9 +57,11 @@ print(wc["sportsbook"].value_counts())
 key = ["event_id", "sportsbook", "market_type", "selection", "selection_type", "line"]
 print("duplicate-key rows:", wc.duplicated(key).sum())   # 0 — the key is clean
 
-# best price offered on each distinct outcome, within each source's own event ids
-best = wc.loc[wc.groupby(key, dropna=False)["odds_decimal"].idxmax()]
-print(best[["sportsbook", "market_type", "selection", "odds_american"]].head())
+# the best price on each side of one bet, across sportsbooks: 2.5 goals in France vs Spain
+game = wc[(wc["event_id"] == "fifa_-_world_cup_france_spain_2026-07-14_b3")
+          & (wc["market_type"] == "total_goals") & (wc["line"] == 2.5)]
+best = game.loc[game.groupby("selection_type")["odds_decimal"].idxmax()]
+print(best[["sportsbook", "selection", "odds_american"]])   # Over at pinnacle -105, Under at novig +102
 ```
 
 R:
@@ -84,9 +88,9 @@ finite odds and line values, valid odds ranges, ISO 8601 timestamps, and
 `True`/`False` booleans. `home_team`, `away_team`, and `line` may be empty;
 all other columns are required. IDs and row counts are not constrained.
 
-## Want live or historical data?
+## Want live data?
 
-This is a static snapshot. The live feed behind it: [SharpAPI](https://sharpapi.io) serves real-time odds with sub-89ms SSE streaming, no-vig fair odds, +EV and arbitrage detection, plus historical odds and closing-line data on paid tiers. The free tier needs no credit card: [sharpapi.io/pricing](https://sharpapi.io/pricing). SDKs: [Python](https://pypi.org/project/sharpapi/) and [TypeScript](https://www.npmjs.com/package/@sharp-api/client).
+This is a static snapshot. The live feed behind it: [SharpAPI](https://sharpapi.io) serves real-time odds over REST, with SSE and WebSocket streaming as an add-on on any paid plan. Arbitrage detection starts on the Hobby plan; +EV detection, no-vig fair odds and closing lines (kept for 48 hours) start on Pro. The free tier needs no credit card: [sharpapi.io/pricing](https://sharpapi.io/pricing). SDKs: [Python](https://pypi.org/project/sharpapi/), [TypeScript](https://www.npmjs.com/package/@sharp-api/client) and [R](https://github.com/Sharp-API/SharpAPI-R).
 
 ## License and attribution
 
